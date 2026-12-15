@@ -1,22 +1,14 @@
 import { useState, useEffect, useCallback } from 'react'
 import { supabase } from '../lib/supabaseClient'
 
+const byNewest = (a, b) =>
+  String(b.expense_date).localeCompare(String(a.expense_date)) ||
+  String(b.created_at || '').localeCompare(String(a.created_at || ''))
+
 export function useExpenses() {
   const [expenses, setExpenses] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
-
-  const getCurrentMonthRange = () => {
-    const now = new Date()
-    const year = now.getFullYear()
-    const month = now.getMonth()
-    const firstDay = new Date(year, month, 1)
-    const lastDay = new Date(year, month + 1, 0)
-    return {
-      firstDay: firstDay.toISOString().split('T')[0],
-      lastDay: lastDay.toISOString().split('T')[0]
-    }
-  }
 
   const fetchExpenses = useCallback(async () => {
     try {
@@ -25,6 +17,7 @@ export function useExpenses() {
         .from('expenses')
         .select('*')
         .order('expense_date', { ascending: false })
+        .order('created_at', { ascending: false })
 
       if (error) throw error
       setExpenses(data || [])
@@ -62,7 +55,7 @@ export function useExpenses() {
     }
   }, [fetchExpenses])
 
-  const addExpense = async (expenseData) => {
+  const addExpense = useCallback(async (expenseData) => {
     try {
       const { data, error } = await supabase
         .from('expenses')
@@ -71,14 +64,15 @@ export function useExpenses() {
         .single()
 
       if (error) throw error
+      setExpenses((prev) => [data, ...prev.filter((e) => e.id !== data.id)].sort(byNewest))
       return data
     } catch (err) {
       console.error('Error adding expense:', err)
       throw err
     }
-  }
+  }, [])
 
-  const deleteExpense = async (id) => {
+  const deleteExpense = useCallback(async (id) => {
     try {
       const { error } = await supabase
         .from('expenses')
@@ -86,12 +80,13 @@ export function useExpenses() {
         .eq('id', id)
 
       if (error) throw error
-      setExpenses(prev => prev.filter(exp => exp.id !== id))
+      setExpenses((prev) => prev.filter((exp) => exp.id !== id))
     } catch (err) {
       console.error('Error deleting expense:', err)
       throw err
     }
-  }
+  }, [])
 
   return { expenses, loading, error, refreshExpenses: fetchExpenses, addExpense, deleteExpense }
 }
+

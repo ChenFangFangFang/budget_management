@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="en" class="max-md:[scrollbar-width:none] max-md:[&::-webkit-scrollbar]:hidden">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <title>Statistics · Family Ledger</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <script src="app.js"></script>
+</head>
+
+<body class="bg-slate-100 font-sans text-slate-800 antialiased">
+    <div id="mobile-header" class="md:hidden sticky top-0 z-30 bg-slate-100/90 backdrop-blur"></div>
+    <header id="desktop-header"
+        class="hidden md:block sticky top-0 z-30 border-b border-slate-200 bg-white/90 backdrop-blur"></header>
+
+    <main class="mx-auto max-w-6xl space-y-4 px-4 pt-2 pb-28 md:space-y-6 md:px-8 md:pt-8 md:pb-12">
+        <div class="flex items-center justify-between">
+            <h2 class="hidden text-2xl font-bold text-slate-900 md:block">Yearly statistics</h2>
+            <div class="mx-auto flex items-center gap-1 rounded-full bg-white p-1 shadow-sm md:mx-0" role="group"
+                aria-label="Select year">
+                <button id="prev-year" type="button"
+                    class="grid h-8 w-8 place-items-center rounded-full text-slate-500 hover:bg-slate-100"
+                    aria-label="Previous year"><i class="fa-solid fa-chevron-left text-xs"></i></button>
+                <span id="year-label" class="w-16 text-center font-semibold text-slate-900" aria-live="polite"></span>
+                <button id="next-year" type="button"
+                    class="grid h-8 w-8 place-items-center rounded-full text-slate-500 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-30"
+                    aria-label="Next year"><i class="fa-solid fa-chevron-right text-xs"></i></button>
+            </div>
+        </div>
+
+        <!-- 2.1 Year total -->
+        <section aria-labelledby="total-title"
+            class="relative overflow-hidden rounded-3xl bg-slate-900 p-5 text-white shadow-lg md:p-7">
+            <img data-theme-image="1400" alt=""
+                class="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-20">
+            <div class="absolute inset-0 bg-gradient-to-r from-slate-900 via-slate-900/80 to-transparent"></div>
+            <div class="relative grid gap-5 md:grid-cols-[1fr_auto] md:items-end">
+                <div>
+                    <p id="total-title" class="text-sm text-white/70"><i
+                            class="fa-solid fa-chart-line mr-1.5 text-brand"></i><span id="total-caption"></span></p>
+                    <p id="year-total" class="mt-2 text-4xl font-semibold tracking-tight md:text-5xl">€0.00</p>
+                </div>
+                <dl class="grid grid-cols-2 gap-6 text-sm md:text-right">
+                    <div>
+                        <dt class="text-[11px] text-white/60">Monthly avg.</dt>
+                        <dd id="year-avg" class="mt-0.5 font-semibold"></dd>
+                    </div>
+                    <div>
+                        <dt class="text-[11px] text-white/60">Records</dt>
+                        <dd id="year-count" class="mt-0.5 font-semibold"></dd>
+                    </div>
+                </dl>
+            </div>
+            <div id="tag-stack" class="relative mt-6 flex h-2 overflow-hidden rounded-full bg-white/10"
+                aria-hidden="true"></div>
+        </section>
+
+        <!-- 2.1 Breakdown by tag -->
+        <section aria-label="Breakdown by tag" id="tag-cards" class="grid grid-cols-2 gap-3 md:gap-4 lg:grid-cols-4">
+        </section>
+
+        <!-- 2.2 Monthly trend -->
+        <section aria-labelledby="trend-title" class="rounded-3xl bg-white p-5 shadow-sm md:p-6">
+            <div class="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                    <h2 id="trend-title" class="font-semibold text-slate-900">Monthly trend</h2>
+                    <p class="text-xs text-slate-400">Daily Living only · dashed line is the current monthly budget</p>
+                </div>
+                <div class="flex items-center gap-4 text-xs text-slate-500">
+                    <span class="flex items-center gap-1.5"><span class="h-2.5 w-2.5 rounded-sm bg-brand"></span>Within
+                        budget</span>
+                    <span class="flex items-center gap-1.5"><span class="h-2.5 w-2.5 rounded-sm bg-red-400"></span>Over
+                        budget</span>
+                </div>
+            </div>
+            <div class="relative mt-5 h-64 md:h-80">
+                <canvas id="chart-trend" role="img" aria-label="Monthly Daily Living spending"></canvas>
+            </div>
+            <dl id="trend-insights" class="mt-5 grid grid-cols-2 gap-3 border-t border-slate-100 pt-5 md:grid-cols-4">
+            </dl>
+        </section>
+    </main>
+
+    <nav id="tab-bar"
+        class="md:hidden fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white/95 backdrop-blur"
+        aria-label="Main"></nav>
+
+    <script>
+        (() => {
+            const { store, TAGS, MONTHS, MONTHS_LONG, money, compact, sum, sumBy } = ET;
+            const $ = (id) => document.getElementById(id);
+            const thisYear = new Date().getFullYear();
+            let year = thisYear;
+
+            ET.mountShell({ page: 'stats', title: 'Statistics' });
+
+            $('prev-year').addEventListener('click', () => { year--; render(); });
+            $('next-year').addEventListener('click', () => { if (year < thisYear) { year++; render(); } });
+
+            function render() {
+                const now = new Date();
+                const list = store.query({ from: `${year}-01-01`, to: `${year}-12-31` });
+                const total = sum(list);
+                const byTag = sumBy(list, 'tag');
+                const monthsElapsed = year < thisYear ? 12 : year === thisYear ? now.getMonth() + 1 : 0;
+
+                $('year-label').textContent = year;
+                $('next-year').disabled = year >= thisYear;
+                $('total-caption').textContent = year === thisYear ? `Total spent in ${year} (Jan – ${MONTHS[now.getMonth()]})` : `Total spent in ${year}`;
+                $('year-total').textContent = money(total);
+                $('year-avg').textContent = money(monthsElapsed ? total / monthsElapsed : 0);
+                $('year-count').textContent = list.length.toLocaleString('en-US');
+
+                $('tag-stack').innerHTML = total
+                    ? TAGS.map((t) => `<span class="${t.bar} h-full" style="width:${((byTag[t.id] || 0) / total) * 100}%"></span>`).join('')
+                    : '';
+
+                $('tag-cards').innerHTML = TAGS.map((t) => {
+                    const v = byTag[t.id] || 0;
+                    const p = total ? (v / total) * 100 : 0;
+                    return `
+            <article class="rounded-3xl bg-white p-4 shadow-sm md:p-5">
+              <div class="flex items-center justify-between">
+                <span class="grid h-10 w-10 place-items-center rounded-2xl ${t.soft}"><i class="fa-solid ${t.icon}"></i></span>
+                <span class="text-xs font-medium text-slate-400">${p.toFixed(1)}%</span>
+              </div>
+              <h3 class="mt-4 text-sm text-slate-500">${t.name}</h3>
+              <p class="mt-0.5 text-lg font-bold text-slate-900 md:text-xl">${money(v)}</p>
+              <div class="mt-3 h-1.5 overflow-hidden rounded-full bg-slate-100"><div class="${t.bar} h-full rounded-full" style="width:${p}%"></div></div>
+            </article>`;
+                }).join('');
+
+                // Monthly Daily Living trend; months that haven't happened yet are null so they render as gaps.
+                const budget = store.getBudget();
+                const monthly = MONTHS.map((_, i) => (year === thisYear && i > now.getMonth() ? null : 0));
+                list.filter((e) => e.tag === 'daily').forEach((e) => {
+                    const i = Number(e.date.slice(5, 7)) - 1;
+                    if (monthly[i] !== null) monthly[i] = Math.round((monthly[i] + e.amount) * 100) / 100;
+                });
+
+                ET.chart($('chart-trend'), {
+                    data: {
+                        labels: MONTHS,
+                        datasets: [
+                            {
+                                type: 'bar',
+                                label: 'Daily Living',
+                                data: monthly,
+                                backgroundColor: monthly.map((v) => (v > budget ? ET.theme.danger : ET.theme.brand.DEFAULT)),
+                                borderRadius: 8,
+                                maxBarThickness: 36,
+                                order: 2,
+                            },
+                            {
+                                type: 'line',
+                                label: 'Budget',
+                                data: MONTHS.map(() => budget),
+                                borderColor: ET.theme.neutral[400],
+                                borderDash: [6, 6],
+                                borderWidth: 1.5,
+                                pointRadius: 0,
+                                order: 1,
+                            },
+                        ],
+                    },
+                    options: {
+                        maintainAspectRatio: false,
+                        interaction: { mode: 'index', intersect: false },
+                        plugins: {
+                            legend: { display: false },
+                            tooltip: {
+                                callbacks: {
+                                    title: (items) => `${MONTHS_LONG[items[0].dataIndex]} ${year}`,
+                                    label: (c) => ` ${c.dataset.label}: ${c.parsed.y == null ? '—' : money(c.parsed.y)}`,
+                                },
+                            },
+                        },
+                        scales: {
+                            x: { grid: { display: false }, border: { display: false } },
+                            y: { beginAtZero: true, grid: { color: ET.theme.neutral[100] }, border: { display: false }, ticks: { callback: (v) => compact(v) } },
+                        },
+                    },
+                });
+
+                const tracked = monthly.map((v, i) => [i, v]).filter(([, v]) => v !== null);
+                const withSpend = tracked.filter(([, v]) => v > 0);
+                const high = withSpend.reduce((a, b) => (b[1] > a[1] ? b : a), withSpend[0]);
+                const low = withSpend.reduce((a, b) => (b[1] < a[1] ? b : a), withSpend[0]);
+                const avg = tracked.length ? tracked.reduce((t, [, v]) => t + v, 0) / tracked.length : 0;
+                const over = tracked.filter(([, v]) => v > budget).length;
+                const insight = (label, value, sub, icon, tone) => `
+          <div class="flex items-center gap-3">
+            <span class="grid h-9 w-9 shrink-0 place-items-center rounded-xl ${tone}"><i class="fa-solid ${icon} text-sm"></i></span>
+            <div class="min-w-0"><dt class="text-[11px] text-slate-400">${label}</dt><dd class="truncate text-sm font-semibold text-slate-900">${value} <span class="font-normal text-slate-400">${sub}</span></dd></div>
+          </div>`;
+                $('trend-insights').innerHTML = [
+                    insight('Highest month', high ? money(high[1]) : '—', high ? MONTHS[high[0]] : '', 'fa-arrow-trend-up', 'bg-red-50 text-red-500'),
+                    insight('Lowest month', low ? money(low[1]) : '—', low ? MONTHS[low[0]] : '', 'fa-arrow-trend-down', 'bg-brand-light text-brand'),
+                    insight('Average', money(avg), '/ month', 'fa-scale-balanced', 'bg-tag-travel/10 text-tag-travel'),
+                    insight('Over budget', `${over}`, `of ${tracked.length} months`, 'fa-triangle-exclamation', 'bg-amber-50 text-amber-500'),
+                ].join('');
+            }
+
+            ET.onChange(render);
+            render();
+        })();
+    </script>
+</body>
+
+</html>

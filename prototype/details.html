@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="en" class="max-md:[scrollbar-width:none] max-md:[&::-webkit-scrollbar]:hidden">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <title>Details · Family Ledger</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+    <script src="app.js"></script>
+</head>
+
+<body class="bg-slate-100 font-sans text-slate-800 antialiased">
+    <div id="mobile-header" class="md:hidden sticky top-0 z-30 bg-slate-100/90 backdrop-blur"></div>
+    <header id="desktop-header"
+        class="hidden md:block sticky top-0 z-30 border-b border-slate-200 bg-white/90 backdrop-blur"></header>
+
+    <main class="mx-auto max-w-6xl space-y-4 px-4 pt-2 pb-28 md:space-y-6 md:px-8 md:pt-8 md:pb-12">
+        <h2 class="hidden text-2xl font-bold text-slate-900 md:block">Expense details</h2>
+
+        <!-- 3.2 Filters -->
+        <section aria-label="Filters" class="space-y-4 rounded-3xl bg-white p-4 shadow-sm md:p-5">
+            <div>
+                <p class="mb-2 text-xs font-medium text-slate-500">Tag</p>
+                <div id="tag-filter" class="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1" role="group"
+                    aria-label="Filter by tag"></div>
+            </div>
+            <div class="grid gap-3 md:grid-cols-[1fr_1fr_auto] md:items-end">
+                <div class="grid grid-cols-2 gap-3 md:col-span-2">
+                    <label class="block">
+                        <span class="text-xs font-medium text-slate-500">From</span>
+                        <input id="f-from" type="date"
+                            class="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/30">
+                    </label>
+                    <label class="block">
+                        <span class="text-xs font-medium text-slate-500">To</span>
+                        <input id="f-to" type="date"
+                            class="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/30">
+                    </label>
+                </div>
+                <div id="date-presets" class="flex flex-wrap gap-2" role="group" aria-label="Quick date ranges"></div>
+            </div>
+        </section>
+
+        <!-- 3.1 Records -->
+        <section aria-labelledby="records-title" class="overflow-hidden rounded-3xl bg-white shadow-sm">
+            <div class="flex items-center justify-between border-b border-slate-100 px-4 py-3.5 md:px-6">
+                <h3 id="records-title" class="text-sm text-slate-500"><span id="result-count"
+                        class="font-semibold text-slate-900">0</span> records</h3>
+                <p class="text-sm text-slate-500">Total <span id="result-sum"
+                        class="font-semibold text-slate-900">€0.00</span></p>
+            </div>
+
+            <!-- Desktop table -->
+            <div class="hidden md:block">
+                <table class="w-full text-left text-sm">
+                    <thead class="bg-slate-50 text-xs uppercase tracking-wide text-slate-400">
+                        <tr>
+                            <th scope="col" class="px-6 py-3 font-medium">Date</th>
+                            <th scope="col" class="px-3 py-3 font-medium">Scenario</th>
+                            <th scope="col" class="px-3 py-3 font-medium">Tag</th>
+                            <th scope="col" class="px-3 py-3 font-medium">Spender</th>
+                            <th scope="col" class="px-3 py-3 font-medium">Comment</th>
+                            <th scope="col" class="px-3 py-3 text-right font-medium">Amount</th>
+                            <th scope="col" class="px-6 py-3"><span class="sr-only">Actions</span></th>
+                        </tr>
+                    </thead>
+                    <tbody id="table-body" class="divide-y divide-slate-100"></tbody>
+                </table>
+            </div>
+
+            <!-- Mobile list -->
+            <ul id="mobile-list" class="divide-y divide-slate-100 md:hidden"></ul>
+
+            <div id="empty-state" class="hidden flex-col items-center px-6 py-14 text-center">
+                <span class="grid h-14 w-14 place-items-center rounded-full bg-slate-100 text-xl text-slate-400"><i
+                        class="fa-regular fa-folder-open"></i></span>
+                <p class="mt-3 font-medium text-slate-700">No expenses found</p>
+                <p class="mt-1 text-sm text-slate-400">Try another tag or widen the date range.</p>
+            </div>
+
+            <nav id="pagination"
+                class="flex items-center justify-between gap-3 border-t border-slate-100 px-4 py-3 md:px-6"
+                aria-label="Pagination"></nav>
+        </section>
+    </main>
+
+    <nav id="tab-bar"
+        class="md:hidden fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white/95 backdrop-blur"
+        aria-label="Main"></nav>
+
+    <script>
+        (() => {
+            const { store, TAGS, money, esc, sum, toISO, monthRange, fmtDate, tagOf, scenarioOf, spenderOf } = ET;
+            const $ = (id) => document.getElementById(id);
+            const PAGE_SIZE = 10;
+
+            ET.mountShell({ page: 'details', title: 'Details' });
+
+            const now = new Date();
+            const thisMonth = monthRange(now);
+            const PRESETS = [
+                { id: 'month', label: 'This month', range: () => thisMonth },
+                { id: 'last', label: 'Last month', range: () => monthRange(new Date(now.getFullYear(), now.getMonth() - 1, 1)) },
+                { id: 'year', label: 'This year', range: () => ({ start: `${now.getFullYear()}-01-01`, end: `${now.getFullYear()}-12-31` }) },
+                { id: 'all', label: 'All time', range: () => ({ start: '', end: '' }) },
+            ];
+            const state = { tag: 'all', from: thisMonth.start, to: thisMonth.end, page: 1 };
+
+            const fromEl = $('f-from');
+            const toEl = $('f-to');
+
+            /* ---------- Filters ---------- */
+            function renderFilters() {
+                const chip = (active) =>
+                    `flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-sm font-medium transition ${active ? 'bg-brand text-white shadow-sm shadow-brand/20' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`;
+                $('tag-filter').innerHTML = [{ id: 'all', name: 'All', icon: 'fa-layer-group' }, ...TAGS]
+                    .map((t) => `<button type="button" data-tag="${t.id}" aria-pressed="${state.tag === t.id}" class="${chip(state.tag === t.id)}"><i class="fa-solid ${t.icon} text-xs"></i>${t.name}</button>`)
+                    .join('');
+
+                $('date-presets').innerHTML = PRESETS.map((p) => {
+                    const r = p.range();
+                    const active = r.start === state.from && r.end === state.to;
+                    return `<button type="button" data-preset="${p.id}" aria-pressed="${active}" class="h-9 rounded-full px-3 text-xs font-medium transition ${active ? 'bg-brand-light text-brand-dark ring-1 ring-brand/40' : 'bg-slate-100 text-slate-500 hover:bg-slate-200'}">${p.label}</button>`;
+                }).join('');
+
+                fromEl.value = state.from;
+                toEl.value = state.to;
+            }
+
+            $('tag-filter').addEventListener('click', (e) => {
+                const tag = e.target.closest('[data-tag]')?.dataset.tag;
+                if (!tag) return;
+                Object.assign(state, { tag, page: 1 });
+                render();
+            });
+            $('date-presets').addEventListener('click', (e) => {
+                const p = PRESETS.find((x) => x.id === e.target.closest('[data-preset]')?.dataset.preset);
+                if (!p) return;
+                const r = p.range();
+                Object.assign(state, { from: r.start, to: r.end, page: 1 });
+                render();
+            });
+            const onDateChange = () => {
+                let from = fromEl.value;
+                let to = toEl.value;
+                if (from && to && from > to) [from, to] = [to, from];
+                Object.assign(state, { from, to, page: 1 });
+                render();
+            };
+            fromEl.addEventListener('change', onDateChange);
+            toEl.addEventListener('change', onDateChange);
+
+            /* ---------- Records ---------- */
+            const tagChip = (t) => `<span class="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-medium ${t.soft}"><i class="fa-solid ${t.icon} text-[9px]"></i>${t.name}</span>`;
+            const scenarioIcon = (s, size) =>
+                `<span class="grid ${size} shrink-0 place-items-center rounded-xl" style="background:${s.color}1a;color:${s.color}"><i class="fa-solid ${s.icon}"></i></span>`;
+
+            function renderRows(rows) {
+                $('table-body').innerHTML = rows.map((e) => {
+                    const t = tagOf(e.tag), s = scenarioOf(e.scenario), p = spenderOf(e.spender);
+                    return `
+            <tr class="hover:bg-slate-50/70">
+              <td class="whitespace-nowrap px-6 py-3.5 text-slate-500">${fmtDate(e.date, true)}</td>
+              <td class="px-3 py-3.5"><div class="flex items-center gap-2.5">${scenarioIcon(s, 'h-8 w-8 text-xs')}<span class="font-medium text-slate-900">${esc(s.name)}</span></div></td>
+              <td class="px-3 py-3.5">${tagChip(t)}</td>
+              <td class="px-3 py-3.5"><div class="flex items-center gap-2">${p.avatar ? `<img src="${p.avatar}" alt="" class="h-6 w-6 rounded-full object-cover">` : ''}${esc(p.id)}</div></td>
+              <td class="max-w-[16rem] truncate px-3 py-3.5 text-slate-500" title="${esc(e.comment)}">${esc(e.comment) || '<span class="text-slate-300">—</span>'}</td>
+              <td class="whitespace-nowrap px-3 py-3.5 text-right font-semibold text-slate-900">${money(e.amount)}</td>
+              <td class="px-6 py-3.5 text-right">
+                <button type="button" data-delete="${esc(e.id)}" class="inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-slate-400 transition hover:bg-red-50 hover:text-red-500" aria-label="Delete ${esc(s.name)} expense of ${money(e.amount)}">
+                  <i class="fa-regular fa-trash-can"></i>Delete
+                </button>
+              </td>
+            </tr>`;
+                }).join('');
+
+                $('mobile-list').innerHTML = rows.map((e) => {
+                    const t = tagOf(e.tag), s = scenarioOf(e.scenario), p = spenderOf(e.spender);
+                    return `
+            <li class="flex items-center gap-3 px-4 py-3.5">
+              ${scenarioIcon(s, 'h-11 w-11')}
+              <div class="min-w-0 flex-1">
+                <div class="flex items-center gap-2"><p class="truncate font-medium text-slate-900">${esc(s.name)}</p>${tagChip(t)}</div>
+                <p class="mt-0.5 truncate text-xs text-slate-500">${esc(e.comment) || '<span class="text-slate-300">No comment</span>'}</p>
+                <p class="mt-0.5 flex items-center gap-1.5 text-[11px] text-slate-400">
+                  ${fmtDate(e.date)} ·
+                  ${p.avatar ? `<img src="${p.avatar}" alt="" class="h-4 w-4 rounded-full object-cover">` : ''}${esc(p.id)}
+                </p>
+              </div>
+              <div class="flex shrink-0 flex-col items-end gap-1">
+                <p class="font-semibold text-slate-900">${money(e.amount)}</p>
+                <button type="button" data-delete="${esc(e.id)}" class="grid h-8 w-8 place-items-center rounded-full text-slate-300 transition hover:bg-red-50 hover:text-red-500" aria-label="Delete ${esc(s.name)} expense of ${money(e.amount)}">
+                  <i class="fa-regular fa-trash-can text-sm"></i>
+                </button>
+              </div>
+            </li>`;
+                }).join('');
+            }
+
+            function pageNumbers(cur, total) {
+                if (total <= 7) return Array.from({ length: total }, (_, i) => i + 1);
+                const set = new Set([1, total, cur - 1, cur, cur + 1]);
+                if (cur <= 3) [2, 3, 4].forEach((n) => set.add(n));
+                if (cur >= total - 2) [total - 1, total - 2, total - 3].forEach((n) => set.add(n));
+                const nums = [...set].filter((n) => n >= 1 && n <= total).sort((a, b) => a - b);
+                return nums.flatMap((n, i) => (i && n - nums[i - 1] > 1 ? ['…', n] : [n]));
+            }
+
+            function renderPagination(count, pages) {
+                const nav = $('pagination');
+                nav.classList.toggle('hidden', count === 0);
+                if (!count) return;
+                const first = (state.page - 1) * PAGE_SIZE + 1;
+                const last = Math.min(state.page * PAGE_SIZE, count);
+                const btn = 'grid h-9 min-w-9 place-items-center rounded-lg px-2 text-sm transition disabled:cursor-not-allowed disabled:opacity-30';
+                nav.innerHTML = `
+          <p class="text-xs text-slate-400">${first}–${last} of ${count}</p>
+          <div class="flex items-center gap-1">
+            <button type="button" data-page="${state.page - 1}" ${state.page === 1 ? 'disabled' : ''} class="${btn} text-slate-500 hover:bg-slate-100" aria-label="Previous page"><i class="fa-solid fa-chevron-left text-xs"></i></button>
+            ${pageNumbers(state.page, pages).map((n) => n === '…'
+                    ? '<span class="px-1 text-slate-300">…</span>'
+                    : `<button type="button" data-page="${n}" ${n === state.page ? 'aria-current="page"' : ''} class="${btn} ${n === state.page ? 'bg-brand font-semibold text-white' : 'text-slate-600 hover:bg-slate-100'}">${n}</button>`).join('')}
+            <button type="button" data-page="${state.page + 1}" ${state.page === pages ? 'disabled' : ''} class="${btn} text-slate-500 hover:bg-slate-100" aria-label="Next page"><i class="fa-solid fa-chevron-right text-xs"></i></button>
+          </div>`;
+            }
+
+            $('pagination').addEventListener('click', (e) => {
+                const b = e.target.closest('[data-page]');
+                if (!b || b.disabled) return;
+                state.page = Number(b.dataset.page);
+                render();
+                document.querySelector('[aria-labelledby="records-title"]').scrollIntoView({ behavior: 'smooth', block: 'start' });
+            });
+
+            document.addEventListener('click', async (e) => {
+                const id = e.target.closest('[data-delete]')?.dataset.delete;
+                if (!id) return;
+                const item = store.all().find((x) => x.id === id);
+                if (!item) return;
+                const ok = await ET.confirm({
+                    title: 'Delete this expense?',
+                    message: `${esc(scenarioOf(item.scenario).name)} · <b class="font-semibold text-slate-700">${money(item.amount)}</b> on ${fmtDate(item.date, true)}.<br>This cannot be undone.`,
+                    confirmText: 'Delete',
+                    danger: true,
+                });
+                if (!ok) return;
+                store.remove(id);
+                ET.toast('Expense deleted');
+            });
+
+            function render() {
+                const list = store.query({ from: state.from, to: state.to, tag: state.tag });
+                const pages = Math.max(1, Math.ceil(list.length / PAGE_SIZE));
+                state.page = Math.min(Math.max(1, state.page), pages);
+                const rows = list.slice((state.page - 1) * PAGE_SIZE, state.page * PAGE_SIZE);
+
+                renderFilters();
+                $('result-count').textContent = list.length;
+                $('result-sum').textContent = money(sum(list));
+                const empty = list.length === 0;
+                $('empty-state').classList.toggle('hidden', !empty);
+                $('empty-state').classList.toggle('flex', empty);
+                renderRows(rows);
+                renderPagination(list.length, pages);
+            }
+
+            ET.onChange(render);
+            render();
+        })();
+    </script>
+</body>
+
+</html>
