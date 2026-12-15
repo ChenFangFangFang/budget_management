@@ -9,7 +9,7 @@ const NAV = [
   { to: '/details', label: 'Details', icon: 'fa-receipt', title: 'Details' },
 ]
 
-export default function AppShell({ onLogout }) {
+export default function AppShell() {
   const [clock, setClock] = useState('')
   const { pathname } = useLocation()
 
@@ -39,14 +39,6 @@ export default function AppShell({ onLogout }) {
         </div>
         <div className="relative h-11 flex items-center justify-center">
           <h1 className="text-[17px] font-semibold text-slate-900">{current.title}</h1>
-          <button
-            type="button"
-            onClick={onLogout}
-            aria-label="Lock app"
-            className="absolute right-5 grid h-8 w-8 place-items-center rounded-full text-slate-400 transition hover:bg-slate-200 hover:text-slate-600"
-          >
-            <i className="fa-solid fa-lock text-sm"></i>
-          </button>
         </div>
       </div>
 
@@ -83,15 +75,6 @@ export default function AppShell({ onLogout }) {
               ))}
             </div>
             <span className="text-sm text-slate-500">Wang &amp; Chen</span>
-            <button
-              type="button"
-              onClick={onLogout}
-              aria-label="Lock app"
-              title="Lock app"
-              className="grid h-8 w-8 place-items-center rounded-lg text-slate-400 transition hover:bg-slate-100 hover:text-slate-600"
-            >
-              <i className="fa-solid fa-lock text-sm"></i>
-            </button>
           </div>
         </div>
       </header>

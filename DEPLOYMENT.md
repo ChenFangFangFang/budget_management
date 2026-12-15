@@ -74,7 +74,7 @@ npm run dev
 ```
 
 Open browser to `http://localhost:3000` and test:
-- Enter default PIN: `1234`
+- The Home page loads directly (no login required)
 - Add an expense
 - Check if it appears in the list
 

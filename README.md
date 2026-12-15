@@ -4,7 +4,6 @@ A mobile-first Progressive Web App for tracking shared expenses between two user
 
 ## Features
 
-- 🔐 **PIN Authentication** - Simple 4-digit PIN to restrict access
 - 📝 **Expense Entry** - Quick form to add expenses with amount, tag, spender, scenario, date and an optional comment
 - 🏠 **Home** - Daily Living monthly budget card (EUR) with edit sheet, add-expense form, spending by spender and by scenario
 - 📊 **Statistics** - Year switcher, yearly total, breakdown by 4 tags, monthly Daily Living trend against the budget, and insights
@@ -37,10 +36,9 @@ A mobile-first Progressive Web App for tracking shared expenses between two user
 │   │   ├── details/{Filters,RecordsTable,RecordsList,Pagination,recordParts}.jsx
 │   │   ├── home/{BudgetCard,AddExpenseForm,SpenderChart,ScenarioChart}.jsx
 │   │   ├── layout/AppShell.jsx
-│   │   ├── statistics/{YearTotalCard,TagCards,MonthlyTrendCard}.jsx
-│   │   └── PinScreen.jsx
+│   │   └── statistics/{YearTotalCard,TagCards,MonthlyTrendCard}.jsx
 │   ├── context/{DataContext,ToastContext,ConfirmContext}.jsx
-│   ├── hooks/{usePinAuth,useExpenses,useBudget}.js
+│   ├── hooks/{useExpenses,useBudget}.js
 │   ├── lib/{supabase,supabaseClient,constants,format,chart}.js
 │   ├── pages/{HomePage,StatisticsPage,DetailsPage}.jsx
 │   ├── App.jsx
@@ -86,7 +84,6 @@ Edit `.env` with your Supabase credentials:
 ```
 VITE_SUPABASE_URL=https://your-project-id.supabase.co
 VITE_SUPABASE_ANON_KEY=your-anon-key
-VITE_DEFAULT_PIN=1234
 ```
 
 ### 4. Run Development Server
@@ -165,9 +162,7 @@ The app will now appear on your home screen and work like a native app.
 
 ## Usage
 
-### Default PIN
-- Default PIN: `1234` (or set via `VITE_DEFAULT_PIN`)
-- You can change the PIN from the login screen
+The app opens directly — there is no login or PIN.
 
 ### Adding Expenses
 1. Enter the amount (EUR)
