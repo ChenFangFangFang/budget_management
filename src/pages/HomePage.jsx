@@ -26,7 +26,7 @@ export default function HomePage() {
   }, [expenses, today])
 
   return (
-    <main className="mx-auto max-w-6xl px-4 pt-2 pb-28 md:px-8 md:pt-8 md:pb-12">
+    <main className="mx-auto max-w-6xl px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-28 md:px-8 md:pt-8 md:pb-12">
       <div className="mb-6 hidden items-end justify-between md:flex">
         <div>
           <p className="text-sm text-slate-500">{todayLabel}</p>

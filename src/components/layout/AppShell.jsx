@@ -1,47 +1,15 @@
-import { useEffect, useState } from 'react'
-import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
+import { Link, NavLink, Outlet } from 'react-router-dom'
 import { SPENDERS } from '../../lib/constants'
-import { pad } from '../../lib/format'
 
 const NAV = [
-  { to: '/', label: 'Home', icon: 'fa-wallet', end: true, title: 'Family Ledger' },
-  { to: '/statistics', label: 'Statistics', icon: 'fa-chart-pie', title: 'Statistics' },
-  { to: '/details', label: 'Details', icon: 'fa-receipt', title: 'Details' },
+  { to: '/', label: 'Home', icon: 'fa-wallet', end: true },
+  { to: '/statistics', label: 'Statistics', icon: 'fa-chart-pie' },
+  { to: '/details', label: 'Details', icon: 'fa-receipt' },
 ]
 
 export default function AppShell() {
-  const [clock, setClock] = useState('')
-  const { pathname } = useLocation()
-
-  useEffect(() => {
-    const tick = () => {
-      const d = new Date()
-      setClock(`${d.getHours()}:${pad(d.getMinutes())}`)
-    }
-    tick()
-    const id = setInterval(tick, 30000)
-    return () => clearInterval(id)
-  }, [])
-
-  const current = NAV.find((n) => (n.end ? pathname === n.to : pathname.startsWith(n.to))) || NAV[0]
-
   return (
     <div className="min-h-screen bg-slate-100 font-sans text-slate-800 antialiased">
-      {/* Mobile header */}
-      <div className="md:hidden sticky top-0 z-30 bg-slate-100/90 backdrop-blur">
-        <div className="h-[54px] px-8 pt-1 flex items-center justify-between text-[15px] font-semibold text-slate-900">
-          <span>{clock}</span>
-          <span className="flex items-center gap-1.5 text-[13px]" aria-hidden="true">
-            <i className="fa-solid fa-signal"></i>
-            <i className="fa-solid fa-wifi"></i>
-            <i className="fa-solid fa-battery-three-quarters text-base"></i>
-          </span>
-        </div>
-        <div className="relative h-11 flex items-center justify-center">
-          <h1 className="text-[17px] font-semibold text-slate-900">{current.title}</h1>
-        </div>
-      </div>
-
       {/* Desktop header */}
       <header className="hidden md:block sticky top-0 z-30 border-b border-slate-200 bg-white/90 backdrop-blur">
         <div className="max-w-6xl mx-auto px-8 h-16 flex items-center justify-between">

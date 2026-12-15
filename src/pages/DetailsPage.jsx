@@ -90,7 +90,7 @@ export default function DetailsPage() {
   const empty = filtered.length === 0
 
   return (
-    <main className="mx-auto max-w-6xl space-y-4 px-4 pt-2 pb-28 md:space-y-6 md:px-8 md:pt-8 md:pb-12">
+    <main className="mx-auto max-w-6xl space-y-4 px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-28 md:space-y-6 md:px-8 md:pt-8 md:pb-12">
       <h2 className="hidden text-2xl font-bold text-slate-900 md:block">Expense details</h2>
 
       <Filters
