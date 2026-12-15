@@ -1,0 +1,434 @@
+<!DOCTYPE html>
+<html lang="en" class="max-md:[scrollbar-width:none] max-md:[&::-webkit-scrollbar]:hidden">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <title>Home · Family Ledger</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <script src="app.js"></script>
+</head>
+
+<body class="bg-slate-100 font-sans text-slate-800 antialiased">
+    <div id="mobile-header" class="md:hidden sticky top-0 z-30 bg-slate-100/90 backdrop-blur"></div>
+    <header id="desktop-header"
+        class="hidden md:block sticky top-0 z-30 border-b border-slate-200 bg-white/90 backdrop-blur"></header>
+
+    <main class="mx-auto max-w-6xl px-4 pt-2 pb-28 md:px-8 md:pt-8 md:pb-12">
+        <div class="mb-6 hidden items-end justify-between md:flex">
+            <div>
+                <p id="today-label" class="text-sm text-slate-500"></p>
+                <h2 id="greeting" class="mt-1 text-2xl font-bold text-slate-900"></h2>
+            </div>
+            <a href="details.html"
+                class="flex items-center gap-2 text-sm font-medium text-brand-dark hover:underline">View all records <i
+                    class="fa-solid fa-arrow-right text-xs"></i></a>
+        </div>
+
+        <div class="grid gap-4 lg:grid-cols-3 lg:gap-6">
+            <!-- 1.1 Monthly budget -->
+            <section aria-labelledby="budget-title"
+                class="relative overflow-hidden rounded-3xl bg-gradient-to-br from-brand to-brand-dark p-5 text-white shadow-lg shadow-brand/20 md:p-7 lg:col-span-2">
+                <img data-theme-image="1200" alt=""
+                    class="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-25 mix-blend-soft-light">
+                <div class="relative">
+                    <div class="flex items-start justify-between gap-3">
+                        <div>
+                            <p id="budget-title"
+                                class="flex items-center gap-2 whitespace-nowrap text-sm font-medium text-white/90">
+                                <i class="fa-regular fa-calendar"></i><span id="budget-month"></span>
+                            </p>
+                            <p class="mt-0.5 text-xs text-white/70">Daily Living budget</p>
+                            <p id="budget-remaining-label" class="mt-4 text-xs text-white/70">Remaining</p>
+                            <p id="budget-remaining" class="text-4xl font-semibold tracking-tight md:text-5xl">€0.00</p>
+                        </div>
+                        <button id="edit-budget" type="button"
+                            class="flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-white/20 px-3.5 text-sm font-medium transition hover:bg-white/30">
+                            <i class="fa-solid fa-pen text-xs"></i>Edit budget
+                        </button>
+                    </div>
+
+                    <div class="mt-6">
+                        <div class="mb-2 flex items-center justify-between text-xs">
+                            <span class="flex items-center gap-2">
+                                <span id="budget-pct" class="text-sm font-semibold">0% used</span>
+                                <span id="budget-status"
+                                    class="rounded-full bg-white/20 px-2 py-0.5 text-[11px] font-medium">On track</span>
+                            </span>
+                            <span id="budget-total" class="text-white/80"></span>
+                        </div>
+                        <div class="h-2.5 overflow-hidden rounded-full bg-white/25" role="progressbar" aria-valuemin="0"
+                            aria-valuemax="100" id="budget-progress">
+                            <div id="budget-bar" class="h-full w-0 rounded-full bg-white transition-all duration-700">
+                            </div>
+                        </div>
+                    </div>
+
+                    <dl class="mt-6 grid grid-cols-3 divide-x divide-white/20 rounded-2xl bg-white/10 py-3 text-center">
+                        <div>
+                            <dt class="text-[11px] text-white/70">Spent</dt>
+                            <dd id="budget-spent" class="mt-0.5 font-semibold">€0.00</dd>
+                        </div>
+                        <div>
+                            <dt class="text-[11px] text-white/70">Days left</dt>
+                            <dd id="budget-days" class="mt-0.5 font-semibold">0</dd>
+                        </div>
+                        <div>
+                            <dt class="text-[11px] text-white/70">Per day</dt>
+                            <dd id="budget-daily" class="mt-0.5 font-semibold">€0.00</dd>
+                        </div>
+                    </dl>
+                </div>
+            </section>
+
+            <!-- 1.2 Add expense -->
+            <section aria-labelledby="add-title" class="rounded-3xl bg-white p-5 shadow-sm md:p-6 lg:row-span-2">
+                <h2 id="add-title" class="flex items-center gap-2.5 font-semibold text-slate-900">
+                    <span class="grid h-8 w-8 place-items-center rounded-lg bg-brand-light text-brand"><i
+                            class="fa-solid fa-plus"></i></span>
+                    Add expense
+                </h2>
+
+                <form id="expense-form" class="mt-5 space-y-5" novalidate>
+                    <div>
+                        <label for="f-amount" class="text-xs font-medium text-slate-500">Amount</label>
+                        <div
+                            class="mt-1 flex items-center border-b-2 border-slate-200 transition focus-within:border-brand">
+                            <span class="text-2xl font-semibold text-slate-400">€</span>
+                            <input id="f-amount" name="amount" type="number" inputmode="decimal" step="0.01" min="0.01"
+                                placeholder="0.00" required
+                                class="w-full bg-transparent px-2 py-2 text-3xl font-bold text-slate-900 outline-none placeholder:text-slate-300">
+                        </div>
+                        <p id="err-amount" class="mt-1 hidden text-xs text-red-500">Please enter an amount greater than
+                            0.</p>
+                    </div>
+
+                    <fieldset>
+                        <legend class="text-xs font-medium text-slate-500">Tag</legend>
+                        <div id="tag-options" class="mt-2 grid grid-cols-2 gap-2"></div>
+                    </fieldset>
+
+                    <fieldset>
+                        <legend class="text-xs font-medium text-slate-500">Spender</legend>
+                        <div id="spender-options" class="mt-2 grid grid-cols-2 gap-2"></div>
+                    </fieldset>
+
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label for="f-scenario" class="text-xs font-medium text-slate-500">Scenario</label>
+                            <div class="relative mt-2">
+                                <select id="f-scenario" name="scenario"
+                                    class="h-11 w-full appearance-none rounded-xl border border-slate-200 bg-slate-50 pl-3 pr-9 text-sm focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/30"></select>
+                                <i
+                                    class="fa-solid fa-chevron-down pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs text-slate-400"></i>
+                            </div>
+                        </div>
+                        <div>
+                            <label for="f-date" class="text-xs font-medium text-slate-500">Date</label>
+                            <input id="f-date" name="date" type="date" required
+                                class="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/30">
+                        </div>
+                    </div>
+                    <p id="err-date" class="-mt-3 hidden text-xs text-red-500">Please choose a date.</p>
+
+                    <div>
+                        <div class="flex items-center justify-between">
+                            <label for="f-comment" class="text-xs font-medium text-slate-500">Comment <span
+                                    class="text-slate-300">(optional)</span></label>
+                            <span id="comment-count" class="text-[11px] text-slate-300">0/100</span>
+                        </div>
+                        <textarea id="f-comment" name="comment" rows="2" maxlength="100"
+                            placeholder="e.g. Weekly groceries"
+                            class="mt-2 w-full resize-none rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/30"></textarea>
+                    </div>
+
+                    <button type="submit"
+                        class="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-brand font-semibold text-white shadow-sm shadow-brand/20 transition hover:bg-brand-dark active:scale-[.99]">
+                        <i class="fa-solid fa-check"></i>Save expense
+                    </button>
+                </form>
+            </section>
+
+            <!-- 1.3 Charts -->
+            <div class="grid gap-4 md:grid-cols-2 lg:col-span-2 lg:gap-6">
+                <section aria-labelledby="spender-title" class="rounded-3xl bg-white p-5 shadow-sm md:p-6">
+                    <div class="flex items-start justify-between">
+                        <div>
+                            <h2 id="spender-title" class="font-semibold text-slate-900">By spender</h2>
+                            <p class="text-xs text-slate-400">This month · all tags</p>
+                        </div>
+                        <span id="month-total" class="text-sm font-semibold text-slate-900"></span>
+                    </div>
+                    <div class="relative mt-4 h-28">
+                        <canvas id="chart-spender" aria-label="Spending by spender this month" role="img"></canvas>
+                        <p data-empty class="absolute inset-0 hidden place-items-center text-sm text-slate-400">No
+                            expenses this month yet</p>
+                    </div>
+                    <div id="spender-list" class="mt-4 space-y-3"></div>
+                </section>
+
+                <section aria-labelledby="scenario-title" class="rounded-3xl bg-white p-5 shadow-sm md:p-6">
+                    <h2 id="scenario-title" class="font-semibold text-slate-900">By scenario</h2>
+                    <p class="text-xs text-slate-400">This month · all tags</p>
+                    <div class="relative mx-auto mt-4 h-44 w-44">
+                        <canvas id="chart-scenario" aria-label="Spending by scenario this month" role="img"></canvas>
+                        <div class="pointer-events-none absolute inset-0 grid place-items-center text-center">
+                            <div>
+                                <p class="text-[11px] text-slate-400">Total</p>
+                                <p id="scenario-total" class="text-sm font-bold text-slate-900"></p>
+                            </div>
+                        </div>
+                    </div>
+                    <ul id="scenario-legend" class="mt-4 grid grid-cols-2 gap-x-4 gap-y-2 text-xs"></ul>
+                </section>
+            </div>
+        </div>
+    </main>
+
+    <nav id="tab-bar"
+        class="md:hidden fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white/95 backdrop-blur"
+        aria-label="Main"></nav>
+
+    <!-- Edit budget sheet -->
+    <div id="budget-modal" class="fixed inset-0 z-50 hidden items-end justify-center bg-black/40 md:items-center md:p-6"
+        role="dialog" aria-modal="true" aria-labelledby="budget-modal-title">
+        <form id="budget-form"
+            class="w-full rounded-t-3xl bg-white p-6 pb-10 shadow-xl md:max-w-md md:rounded-3xl md:pb-6" novalidate>
+            <div class="mx-auto mb-4 h-1 w-10 rounded-full bg-slate-200 md:hidden"></div>
+            <h3 id="budget-modal-title" class="text-lg font-semibold text-slate-900">Monthly budget</h3>
+            <p class="mt-1 text-sm text-slate-500">Applies to <b class="font-medium text-slate-700">Daily Living</b>
+                expenses each calendar month.</p>
+            <div class="mt-5 flex items-center border-b-2 border-slate-200 focus-within:border-brand">
+                <span class="text-2xl font-semibold text-slate-400">€</span>
+                <input id="budget-input" type="number" inputmode="decimal" min="1" step="1"
+                    class="w-full bg-transparent px-2 py-2 text-3xl font-bold outline-none"
+                    aria-label="Monthly budget amount">
+            </div>
+            <p id="err-budget" class="mt-1 hidden text-xs text-red-500">Enter a budget between €1 and €1,000,000.</p>
+            <div id="budget-presets" class="mt-4 flex flex-wrap gap-2"></div>
+            <div class="mt-6 grid grid-cols-2 gap-3">
+                <button type="button" data-close
+                    class="h-11 rounded-xl bg-slate-100 font-medium text-slate-600 hover:bg-slate-200">Cancel</button>
+                <button type="submit"
+                    class="h-11 rounded-xl bg-brand font-semibold text-white hover:bg-brand-dark">Save</button>
+            </div>
+        </form>
+    </div>
+
+    <script>
+        (() => {
+            const { store, TAGS, SPENDERS, SCENARIOS, money, compact, esc, sum, sumBy, toISO, monthRange, monthLabel, scenarioOf } = ET;
+            const $ = (id) => document.getElementById(id);
+
+            ET.mountShell({ page: 'home', title: 'Family Ledger' });
+
+            /* ---------- Header greeting (desktop) ---------- */
+            const now = new Date();
+            const hour = now.getHours();
+            $('greeting').textContent = `${hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening'}, Wang & Chen`;
+            $('today-label').textContent = now.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
+
+            /* ---------- Form ---------- */
+            const form = $('expense-form');
+            const amountEl = $('f-amount');
+            const scenarioEl = $('f-scenario');
+            const dateEl = $('f-date');
+            const commentEl = $('f-comment');
+
+            $('tag-options').innerHTML = TAGS.map((t, i) => `
+        <label class="cursor-pointer">
+          <input type="radio" name="tag" value="${t.id}" class="peer sr-only" ${i === 0 ? 'checked' : ''}>
+          <span class="flex items-center gap-2 rounded-xl border border-slate-200 px-3 py-2.5 text-sm text-slate-600 transition peer-checked:border-brand peer-checked:bg-brand-light peer-checked:font-medium peer-checked:text-brand-dark peer-focus-visible:ring-2 peer-focus-visible:ring-brand/40">
+            <i class="fa-solid ${t.icon} w-4 text-center"></i>${t.name}
+          </span>
+        </label>`).join('');
+
+            $('spender-options').innerHTML = SPENDERS.map((s, i) => `
+        <label class="cursor-pointer">
+          <input type="radio" name="spender" value="${s.id}" class="peer sr-only" ${i === 0 ? 'checked' : ''}>
+          <span class="flex items-center gap-2.5 rounded-xl border border-slate-200 px-3 py-2 text-sm text-slate-600 transition peer-checked:border-brand peer-checked:bg-brand-light peer-checked:font-medium peer-checked:text-brand-dark peer-focus-visible:ring-2 peer-focus-visible:ring-brand/40">
+            <img src="${s.avatar}" alt="" class="h-7 w-7 rounded-full object-cover">${s.id}
+          </span>
+        </label>`).join('');
+
+            scenarioEl.innerHTML = SCENARIOS.map((s) => `<option value="${s.id}">${s.name}</option>`).join('');
+            dateEl.value = toISO(now);
+
+            form.addEventListener('change', (e) => {
+                if (e.target.name === 'tag') scenarioEl.value = ET.tagOf(e.target.value).defaultScenario || scenarioEl.value;
+            });
+            commentEl.addEventListener('input', () => ($('comment-count').textContent = `${commentEl.value.length}/100`));
+            amountEl.addEventListener('input', () => $('err-amount').classList.add('hidden'));
+
+            form.addEventListener('submit', (e) => {
+                e.preventDefault();
+                const amount = Math.round(parseFloat(amountEl.value) * 100) / 100;
+                const validAmount = amount > 0 && amount <= 1_000_000;
+                $('err-amount').classList.toggle('hidden', validAmount);
+                $('err-date').classList.toggle('hidden', !!dateEl.value);
+                if (!validAmount || !dateEl.value) return;
+
+                const data = new FormData(form);
+                const item = store.add({
+                    tag: data.get('tag'),
+                    spender: data.get('spender'),
+                    scenario: data.get('scenario'),
+                    amount,
+                    date: dateEl.value,
+                    comment: commentEl.value.trim(),
+                });
+
+                const { start, end } = monthRange();
+                ET.toast(item.date >= start && item.date <= end ? `Saved ${money(amount)}` : `Saved ${money(amount)} to ${monthLabel(ET.parseISO(item.date))}`);
+                amountEl.value = '';
+                commentEl.value = '';
+                $('comment-count').textContent = '0/100';
+            });
+
+            /* ---------- Budget ---------- */
+            function renderBudget(monthList) {
+                const budget = store.getBudget();
+                const spent = sum(monthList.filter((e) => e.tag === 'daily'));
+                const remaining = budget - spent;
+                const pct = budget > 0 ? (spent / budget) * 100 : 0;
+                const lastDay = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+                const daysLeft = lastDay - new Date().getDate() + 1;
+
+                $('budget-month').textContent = monthLabel(now);
+                $('budget-remaining-label').textContent = remaining >= 0 ? 'Remaining' : 'Over budget by';
+                $('budget-remaining').textContent = money(Math.abs(remaining));
+                $('budget-pct').textContent = `${pct.toFixed(0)}% used`;
+                $('budget-status').textContent = pct >= 100 ? 'Over budget' : pct >= 80 ? 'Watch out' : 'On track';
+                $('budget-total').textContent = `Budget ${money(budget)}`;
+                $('budget-spent').textContent = money(spent);
+                $('budget-days').textContent = `${daysLeft} day${daysLeft > 1 ? 's' : ''}`;
+                $('budget-daily').textContent = money(Math.max(remaining, 0) / daysLeft);
+                $('budget-progress').setAttribute('aria-valuenow', Math.min(100, Math.round(pct)));
+
+                const bar = $('budget-bar');
+                bar.className = `h-full rounded-full transition-all duration-700 ${pct >= 100 ? 'bg-red-300' : pct >= 80 ? 'bg-amber-300' : 'bg-white'}`;
+                bar.style.width = `${Math.min(pct, 100)}%`;
+            }
+
+            const modal = $('budget-modal');
+            const budgetInput = $('budget-input');
+            const openModal = () => {
+                budgetInput.value = store.getBudget();
+                $('err-budget').classList.add('hidden');
+                modal.classList.replace('hidden', 'flex');
+                budgetInput.focus();
+                budgetInput.select();
+            };
+            const closeModal = () => modal.classList.replace('flex', 'hidden');
+
+            $('budget-presets').innerHTML = [4000, 6000, 8000, 10000]
+                .map((v) => `<button type="button" data-preset="${v}" class="h-8 rounded-full bg-slate-100 px-3 text-sm text-slate-600 hover:bg-brand-light hover:text-brand-dark">${money(v).replace('.00', '')}</button>`)
+                .join('');
+            $('budget-presets').addEventListener('click', (e) => {
+                const v = e.target.closest('[data-preset]')?.dataset.preset;
+                if (v) budgetInput.value = v;
+            });
+            $('edit-budget').addEventListener('click', openModal);
+            modal.addEventListener('click', (e) => (e.target === modal || e.target.closest('[data-close]')) && closeModal());
+            document.addEventListener('keydown', (e) => e.key === 'Escape' && closeModal());
+            $('budget-form').addEventListener('submit', (e) => {
+                e.preventDefault();
+                const v = Math.round(parseFloat(budgetInput.value) * 100) / 100;
+                if (!(v >= 1 && v <= 1_000_000)) return $('err-budget').classList.remove('hidden');
+                store.setBudget(v);
+                closeModal();
+                ET.toast(`Budget set to ${money(v)}`);
+            });
+
+            /* ---------- Charts ---------- */
+            function renderCharts(monthList) {
+                const total = sum(monthList);
+                const empty = total === 0;
+                $('month-total').textContent = money(total);
+                $('scenario-total').textContent = money(total);
+                document.querySelectorAll('[data-empty]').forEach((el) => {
+                    el.classList.toggle('hidden', !empty);
+                    el.classList.toggle('grid', empty);
+                });
+                $('chart-spender').classList.toggle('invisible', empty);
+
+                const bySpender = sumBy(monthList, 'spender');
+                ET.chart($('chart-spender'), {
+                    type: 'bar',
+                    data: {
+                        labels: SPENDERS.map((s) => s.id),
+                        datasets: [{ data: SPENDERS.map((s) => bySpender[s.id] || 0), backgroundColor: SPENDERS.map((s) => s.color), borderRadius: 8, barThickness: 26 }],
+                    },
+                    options: {
+                        indexAxis: 'y',
+                        maintainAspectRatio: false,
+                        plugins: { legend: { display: false }, tooltip: { callbacks: { label: (c) => money(c.parsed.x) } } },
+                        scales: {
+                            x: { grid: { color: ET.theme.neutral[100] }, border: { display: false }, ticks: { callback: (v) => compact(v) } },
+                            y: { grid: { display: false }, border: { display: false }, ticks: { color: ET.theme.neutral[700], font: { weight: '600' } } },
+                        },
+                    },
+                });
+
+                $('spender-list').innerHTML = SPENDERS.map((s) => {
+                    const v = bySpender[s.id] || 0;
+                    const p = total ? (v / total) * 100 : 0;
+                    return `
+            <div class="flex items-center gap-3">
+              <img src="${s.avatar}" alt="" class="h-9 w-9 rounded-full object-cover">
+              <div class="min-w-0 flex-1">
+                <div class="flex justify-between text-sm"><span class="font-medium text-slate-900">${s.id}</span><span class="font-semibold text-slate-900">${money(v)}</span></div>
+                <p class="text-xs text-slate-400">${p.toFixed(1)}% of household spending</p>
+              </div>
+            </div>`;
+                }).join('');
+
+                const byScenario = Object.entries(sumBy(monthList, 'scenario')).sort((a, b) => b[1] - a[1]);
+                const scenarios = byScenario.map(([id]) => scenarioOf(id));
+                ET.chart($('chart-scenario'), {
+                    type: 'doughnut',
+                    data: {
+                        labels: scenarios.map((s) => s.name),
+                        datasets: [{
+                            data: empty ? [1] : byScenario.map(([, v]) => v),
+                            backgroundColor: empty ? [ET.theme.neutral[100]] : scenarios.map((s) => s.color),
+                            borderWidth: 0,
+                            hoverOffset: 6,
+                        }],
+                    },
+                    options: {
+                        cutout: '72%',
+                        maintainAspectRatio: false,
+                        plugins: { legend: { display: false }, tooltip: { enabled: !empty, callbacks: { label: (c) => ` ${money(c.parsed)}` } } },
+                    },
+                });
+
+                $('scenario-legend').innerHTML = empty
+                    ? '<li class="col-span-2 text-center text-slate-400">No expenses this month yet</li>'
+                    : byScenario.slice(0, 6).map(([id, v]) => {
+                        const s = scenarioOf(id);
+                        return `
+                <li class="flex items-center gap-2">
+                  <span class="h-2.5 w-2.5 shrink-0 rounded-full" style="background:${s.color}"></span>
+                  <span class="truncate text-slate-600">${esc(s.name)}</span>
+                  <span class="ml-auto font-medium text-slate-900">${((v / total) * 100).toFixed(0)}%</span>
+                </li>`;
+                    }).join('');
+            }
+
+            function render() {
+                const { start, end } = monthRange();
+                const monthList = store.query({ from: start, to: end });
+                renderBudget(monthList);
+                renderCharts(monthList);
+            }
+
+            ET.onChange(render);
+            render();
+        })();
+    </script>
+</body>
+
+</html>

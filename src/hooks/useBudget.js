@@ -1,42 +1,50 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import { supabase } from '../lib/supabaseClient'
+import { DEFAULT_BUDGET } from '../lib/constants'
 
-const BUDGET_KEY = 'monthly_budget_override'
+const BUDGET_KEY = 'monthly_budget'
+const BUDGET_KEY_CACHE = 'family-ledger.budget'
 
 export function useBudget() {
-  const [monthlyBudget, setMonthlyBudget] = useState(5000)
+  const [monthlyBudget, setMonthlyBudget] = useState(DEFAULT_BUDGET)
   const [loading, setLoading] = useState(true)
 
-  useEffect(() => {
-    // First check local storage for override
-    const localBudget = localStorage.getItem(BUDGET_KEY)
-    if (localBudget) {
-      setMonthlyBudget(parseFloat(localBudget))
-      setLoading(false)
-      return
+  const applyBudget = useCallback((value) => {
+    const budget = parseFloat(value)
+    if (!Number.isFinite(budget) || budget <= 0) return
+    setMonthlyBudget(budget)
+    try {
+      localStorage.setItem(BUDGET_KEY_CACHE, String(budget))
+    } catch {
+      /* storage unavailable */
     }
+  }, [])
 
-    // Fetch from Supabase
-    const fetchBudget = async () => {
+  const fetchBudget = useCallback(async () => {
+    try {
+      const { data, error } = await supabase
+        .from('settings')
+        .select('value')
+        .eq('key', BUDGET_KEY)
+        .maybeSingle()
+
+      if (error) throw error
+      if (data) applyBudget(data.value)
+    } catch (err) {
+      console.error('Error fetching budget:', err)
+      // Fall back to the last known value when the network is unavailable.
       try {
-        const { data, error } = await supabase
-          .from('settings')
-          .select('value')
-          .eq('key', 'monthly_budget')
-          .single()
-
-        if (data && !error) {
-          const budget = parseFloat(data.value)
-          setMonthlyBudget(budget)
-          localStorage.setItem(BUDGET_KEY, budget.toString())
-        }
-      } catch (err) {
-        console.error('Error fetching budget:', err)
-      } finally {
-        setLoading(false)
+        const cached = localStorage.getItem(BUDGET_KEY_CACHE)
+        if (cached) applyBudget(cached)
+      } catch {
+        /* storage unavailable */
       }
+    } finally {
+      setLoading(false)
     }
+  }, [applyBudget])
 
+  useEffect(() => {
     fetchBudget()
 
     // Subscribe to budget changes
@@ -45,15 +53,13 @@ export function useBudget() {
       .on(
         'postgres_changes',
         {
-          event: 'UPDATE',
+          event: '*',
           schema: 'public',
           table: 'settings',
-          filter: `key=eq.monthly_budget`
+          filter: `key=eq.${BUDGET_KEY}`
         },
         (payload) => {
-          const newBudget = parseFloat(payload.new.value)
-          setMonthlyBudget(newBudget)
-          localStorage.setItem(BUDGET_KEY, newBudget.toString())
+          if (payload.new?.value) applyBudget(payload.new.value)
         }
       )
       .subscribe()
@@ -61,42 +67,42 @@ export function useBudget() {
     return () => {
       supabase.removeChannel(channel)
     }
-  }, [])
+  }, [fetchBudget, applyBudget])
 
-  const updateBudget = async (newBudget) => {
-    try {
-      // First check if the row exists
-      const { data: existing } = await supabase
-        .from('settings')
-        .select('id')
-        .eq('key', 'monthly_budget')
-        .single()
+  const updateBudget = useCallback(
+    async (newBudget) => {
+      try {
+        const value = String(newBudget)
+        const { data: existing, error: selectError } = await supabase
+          .from('settings')
+          .select('id')
+          .eq('key', BUDGET_KEY)
+          .maybeSingle()
 
-      let error
-      if (existing) {
-        // Update existing row
-        const result = await supabase
-          .from('settings')
-          .update({ value: newBudget.toString() })
-          .eq('key', 'monthly_budget')
-        error = result.error
-      } else {
-        // Insert new row
-        const result = await supabase
-          .from('settings')
-          .insert({ key: 'monthly_budget', value: newBudget.toString() })
-        error = result.error
+        if (selectError) throw selectError
+
+        let error
+        if (existing) {
+          const result = await supabase
+            .from('settings')
+            .update({ value })
+            .eq('key', BUDGET_KEY)
+          error = result.error
+        } else {
+          const result = await supabase.from('settings').insert({ key: BUDGET_KEY, value })
+          error = result.error
+        }
+
+        if (error) throw error
+        applyBudget(newBudget)
+      } catch (err) {
+        console.error('Error updating budget:', err)
+        throw err
       }
-
-      if (error) throw error
-
-      setMonthlyBudget(parseFloat(newBudget))
-      localStorage.setItem(BUDGET_KEY, newBudget.toString())
-    } catch (err) {
-      console.error('Error updating budget:', err)
-      throw err
-    }
-  }
+    },
+    [applyBudget],
+  )
 
   return { monthlyBudget, updateBudget, loading }
 }
+
